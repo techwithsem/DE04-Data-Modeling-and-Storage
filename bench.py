@@ -20,13 +20,14 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+# these are the project folder, the postgres container name and where results are written.
 ROOT = Path(__file__).resolve().parent
 CONTAINER = "healthtech-pg"
 RESULTS = ROOT / "results"
 
 
 def psql(db, sql, timeout_min):
-    # run sql inside the container and return psql's text output
+    """runs sql inside the container with timing on and the rows thrown away, and returns psql's text output."""
     script = f"set statement_timeout = '{timeout_min}min';\n\\timing on\n\\o /dev/null\n{sql}\n"
     cmd = ["docker", "exec", "-i", CONTAINER, "sh", "-c",
            f'psql -X -q -U "$POSTGRES_USER" -d {db} -v ON_ERROR_STOP=1']
@@ -35,22 +36,26 @@ def psql(db, sql, timeout_min):
 
 
 def time_query(db, sql, timeout_min):
-    # returns the server time in ms, or None if the query hit the timeout
+    """runs one query and returns its time in milliseconds, or None if it hit the time limit."""
     out = psql(db, sql, timeout_min)
+    # a query that hit the time limit has no time to report.
     if "statement timeout" in out:
         return None
+    # any other error stops the whole run, so a broken query is never reported as fast.
     if "ERROR" in out:
         raise RuntimeError(out)
+    # the last timing line belongs to the query itself, after the setup lines.
     times = re.findall(r"Time: ([0-9.]+) ms", out)
-    return float(times[-1])  # the last timing line is the query itself
+    return float(times[-1])
 
 
 def make_cold():
-    # restart postgres (empties its own cache) and drop the linux file cache in docker's vm
+    """restarts postgres and clears the file cache in docker's vm, so the next run reads from disk."""
     subprocess.run(["docker", "restart", CONTAINER], check=True, capture_output=True)
     subprocess.run(["docker", "run", "--rm", "--privileged", "alpine",
                     "sh", "-c", "echo 3 > /proc/sys/vm/drop_caches"], check=True, capture_output=True)
-    for _ in range(60):  # wait until postgres accepts connections again
+    # this waits up to a minute for postgres to accept connections again.
+    for _ in range(60):
         ok = subprocess.run(["docker", "exec", CONTAINER, "pg_isready", "-q"]).returncode == 0
         if ok:
             return
@@ -58,16 +63,21 @@ def make_cold():
     raise RuntimeError("postgres did not come back after restart")
 
 
-def save_plan(db, sql, path, timeout_min):
-    out = psql(db, "\\o\nexplain (analyze, buffers) " + sql, timeout_min)
+def save_plan(db, sql, path, timeout_min, run_it=True):
+    """saves the query plan to a file, with real timings when run_it is true and the planner's guess otherwise."""
+    explain = "explain (analyze, buffers) " if run_it else "explain "
+    out = psql(db, "\\o\n" + explain + sql, timeout_min)
     path.write_text(out, encoding="utf-8")
 
 
 def fmt(ms):
+    """writes a time for the results file, or the word timeout."""
     return "timeout" if ms is None else f"{ms:.1f}"
 
 
 def main():
+    """times every query file given on the command line and appends the results to results/timings.csv."""
+    # this reads the options typed on the command line.
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", required=True)
     ap.add_argument("--label", required=True, help="before, indexes_only or after")
@@ -78,35 +88,46 @@ def main():
     ap.add_argument("files", nargs="+")
     args = ap.parse_args()
 
+    # this makes sure the results folders exist and notes whether the csv needs a header row.
     (RESULTS / "plans").mkdir(parents=True, exist_ok=True)
     out_csv = RESULTS / "timings.csv"
     new_file = not out_csv.exists()
 
+    # this times each query file in turn.
     for f in args.files:
         path = Path(f)
         sql = path.read_text(encoding="utf-8")
         name = path.stem
         print(f"[{args.label} x{args.scale}] {name}", flush=True)
 
+        # the cold run comes first, straight after a restart and cache clear.
         make_cold()
         cold = time_query(args.db, sql, args.timeout_min)
         print(f"  cold run: {fmt(cold)} ms", flush=True)
 
-        # if a query is very slow, fewer warm runs keep the session finite
+        # a query slower than a minute gets 3 warm runs, and one that timed out gets 1,
+        # so the session ends in reasonable time.
         warm_count = args.warm if (cold is None or cold < 60_000) else 3
         if cold is None:
             warm_count = 1
+
+        # the warm runs follow straight after, with the data now in memory.
         warm = []
         for i in range(warm_count):
             t = time_query(args.db, sql, args.timeout_min)
             print(f"  warm run {i + 1}: {fmt(t)} ms", flush=True)
             warm.append(t)
+
+        # the median is only reported when every warm run finished.
         finished = [w for w in warm if w is not None]
         median = statistics.median(finished) if len(finished) == len(warm) else None
 
-        if not args.no_plan and median is not None:
-            save_plan(args.db, sql, RESULTS / "plans" / f"{args.label}_x{args.scale}_{name}.txt", args.timeout_min)
+        # this saves the plan: a real one if the query finished, the planner's guess if it timed out.
+        if not args.no_plan:
+            plan_file = RESULTS / "plans" / f"{args.label}_x{args.scale}_{name}.txt"
+            save_plan(args.db, sql, plan_file, args.timeout_min, run_it=median is not None)
 
+        # this appends one line per query to the results file.
         with out_csv.open("a", newline="") as fh:
             w = csv.writer(fh)
             if new_file:
@@ -117,5 +138,6 @@ def main():
         print(f"  median warm: {fmt(median)} ms", flush=True)
 
 
+# this runs main() only when the file is run as a script, not when it is imported.
 if __name__ == "__main__":
     main()

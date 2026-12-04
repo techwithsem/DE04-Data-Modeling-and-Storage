@@ -11,10 +11,11 @@
 --   * the loader role can only read clinical, so this script cannot change it.
 
 \set ON_ERROR_STOP on
+-- this runs everything as the loader role, which can only read clinical, and works in the reporting schema.
 set role reporting_loader;
 set search_path to reporting;
 
--- 1. only one refresh at a time
+-- 1. this takes the refresh lock, and if another refresh holds it, logs 'skipped' and stops.
 select pg_try_advisory_lock(4242) as got_lock \gset
 \if :got_lock
 \else
@@ -24,16 +25,18 @@ select pg_try_advisory_lock(4242) as got_lock \gset
   \quit
 \endif
 
--- write 'running' to the log first. if the refresh fails, refresh.py marks it 'failed'.
+-- this writes 'running' to the log first, so a refresh that dies halfway can be seen; refresh.py marks it 'failed'.
 insert into refresh_log (status) values ('running') returning run_id \gset
 
+-- this starts one transaction, so readers see either all of tonight's changes or none of them.
 begin;
 
--- 2. small lookup tables: just keep them up to date
+-- 2. this keeps the specialty list up to date, adding new ones and correcting changed names.
 insert into dim_specialty (specialty_id, specialty_name)
 select specialty_id, trim(specialty_name) from clinical.specialties
 on conflict (specialty_id) do update set specialty_name = excluded.specialty_name;
 
+-- this keeps the department list up to date in the same way.
 insert into dim_department (department_id, department_name, hospital_id, hospital_name)
 select department_id, trim(department_name), hospital_id, trim(hospital_name) from clinical.departments
 on conflict (department_id) do update
@@ -41,7 +44,7 @@ set department_name = excluded.department_name,
     hospital_id     = excluded.hospital_id,
     hospital_name   = excluded.hospital_name;
 
--- 3. provider history. close the current row of anyone whose department or specialty changed...
+-- 3. this closes the current history row of every provider whose department or specialty has changed.
 update dim_provider d
 set valid_to = current_date, is_current = false
 from clinical.providers p
@@ -50,51 +53,50 @@ where p.provider_id = d.provider_id
   and (p.department_id is distinct from d.department_id
        or p.specialty_id is distinct from d.specialty_id);
 
--- ...then open a new current row for them, and for brand new providers
+-- this opens a new current row for those providers, and a first row for any brand new provider.
 insert into dim_provider (provider_id, full_name, specialty_id, department_id, valid_from, history_source)
 select p.provider_id, p.full_name, p.specialty_id, p.department_id,
        case when exists (select 1 from dim_provider o where o.provider_id = p.provider_id)
-            then current_date                              -- a move found tonight
-            else coalesce(p.hired_at, date '1900-01-01')   -- a new provider
+            then current_date                              -- a move found tonight starts today.
+            else coalesce(p.hired_at, date '1900-01-01')   -- a new provider starts on their hire date.
        end,
        'refresh'
 from clinical.providers p
 where not exists (select 1 from dim_provider d where d.provider_id = p.provider_id and d.is_current);
 
--- a name change does not need history, so just correct the current row
+-- this corrects a changed name on the current row only, because names do not need history.
 update dim_provider d
 set full_name = p.full_name
 from clinical.providers p
 where p.provider_id = d.provider_id and d.is_current and d.full_name is distinct from p.full_name;
 
--- 4. empty everything that is rebuilt from scratch
+-- 4. this empties every table that is rebuilt from scratch each night; provider history is not touched.
 truncate patient_map, dim_diagnosis_code, dim_procedure_code,
          fact_encounter, encounter_diagnosis, encounter_procedure, fact_billing,
          agg_volume_month, agg_dx_px_pair, agg_readmission_month, agg_revenue_month;
 
--- 5. patients registered twice: same name, birth date, city, region and registration date.
--- the lowest id becomes the master id.
+-- 5. this gives patients registered twice (same name, birth date, city, region and registration date) one master id, the lowest of their ids.
 insert into patient_map (patient_id, master_patient_id)
 select patient_id,
        min(patient_id) over (partition by lower(trim(first_name)), lower(trim(last_name)),
                                           date_of_birth, city, region, registered_at)
 from clinical.patients;
 
--- 6. code lists, with every icd-10 code written the same way
+-- 6. this builds the diagnosis code list, with every icd-10 code written the same way.
 insert into dim_diagnosis_code (icd10_code, description)
 select clean_icd10(icd10_code), min(icd10_description)
 from clinical.diagnoses
 where icd10_code is not null
 group by clean_icd10(icd10_code);
 
+-- this builds the procedure code list.
 insert into dim_procedure_code (cpt_code, description)
 select trim(cpt_code), min(cpt_description)
 from clinical.procedures
 where cpt_code is not null
 group by trim(cpt_code);
 
--- 7. encounters. first mark copies: same patient, provider, visit type and dates as an
--- earlier encounter, and no diagnosis and no bill of their own.
+-- 7. this lists every encounter, notes whether it has a diagnosis or a bill, and numbers rows that repeat an earlier encounter.
 create temp table enc on commit drop as
 select e.*,
        exists (select 1 from clinical.diagnoses d where d.encounter_id = e.encounter_id) as has_diagnosis,
@@ -104,12 +106,10 @@ select e.*,
                           order by e.encounter_id) as copy_number
 from clinical.encounters e;
 
--- then clean each real encounter:
---   * specialty comes from the provider (the copy on the encounter has entry errors),
---     and from the encounter's own copy only when the provider is unknown.
---   * department is the one recorded on the encounter; before the upgrade it is empty,
---     so we use the provider's department on that date from the history table.
---   * a discharge date before the admission date cannot be right, so it is left empty.
+-- this keeps only real encounters (a copy with no diagnosis and no bill is dropped) and cleans each one.
+-- specialty comes from the provider, because the copy on the encounter has entry errors; the copy is used only when the provider is unknown.
+-- department is the one recorded on the encounter, or before the upgrade the provider's department on that date from the history table.
+-- a discharge date before the admission date cannot be right, so it is left empty.
 create temp table enc_clean on commit drop as
 select e.encounter_id,
        e.patient_id,
@@ -136,14 +136,14 @@ left join dim_provider dp
       and e.admission_date <  dp.valid_to
 where not (e.copy_number > 1 and not e.has_diagnosis and not e.has_bill);
 
+-- this index makes the "did the patient come back within 30 days" lookups below fast.
 create index on enc_clean (master_patient_id, admission_date);
 analyze enc_clean;
 
--- a discharge in the last 30 days of the data cannot be followed for 30 days yet,
--- so it is left out of readmission counts until a later refresh
+-- this finds the last discharge date that has had a full 30 days to be followed up; later discharges wait for a future refresh.
 select max(admission_date) - 30 as follow_up_cutoff from enc_clean \gset
 
--- 8. readmission flags, worked out once here so reports do not have to
+-- 8. this fills the encounter table and works out both readmission flags once, so reports do not have to.
 insert into fact_encounter
 select c.encounter_id, c.patient_id, c.master_patient_id, c.provider_id, c.provider_key,
        c.specialty_id, c.department_id, c.department_source, c.visit_type,
@@ -152,14 +152,14 @@ select c.encounter_id, c.patient_id, c.master_patient_id, c.provider_id, c.provi
        c.discharge_disposition, c.has_diagnosis, c.has_bill,
        c.is_index,
        c.is_index and exists (
-           -- the brief's definition: any new encounter 1 to 30 days after the discharge
+           -- the brief's definition counts any new encounter 1 to 30 days after the discharge.
            select 1 from enc_clean n
            where n.master_patient_id = c.master_patient_id
              and n.admission_date >  c.discharge_date
              and n.admission_date <= c.discharge_date + 30),
        c.is_strict,
        c.is_strict and exists (
-           -- the stricter definition: an inpatient or emergency stay 1 to 30 days later
+           -- the stricter definition counts only an inpatient or emergency stay 1 to 30 days later.
            select 1 from enc_clean n
            where n.master_patient_id = c.master_patient_id
              and n.admission_date >  c.discharge_date
@@ -167,16 +167,16 @@ select c.encounter_id, c.patient_id, c.master_patient_id, c.provider_id, c.provi
              and n.visit_type in ('inpatient', 'emergency'))
 from (
     select x.*,
-           -- brief's definition: any encounter with a real discharge date
+           -- for the brief's definition, any encounter with a real discharge date counts as a discharge.
            (x.discharge_date is not null and x.discharge_date <= :'follow_up_cutoff') as is_index,
-           -- stricter: inpatient stays only, not transfers and not planned returns
+           -- for the stricter definition, only inpatient stays count, and not transfers or planned returns.
            (x.discharge_date is not null and x.discharge_date <= :'follow_up_cutoff'
             and x.visit_type = 'inpatient'
             and coalesce(x.discharge_disposition, '') not in ('transferred', 'planned_readmission')) as is_strict
     from enc_clean x
 ) c;
 
--- 9. diagnosis and procedure links, one row per encounter and code
+-- 9. this links each encounter to its cleaned diagnosis codes, one row per encounter and code.
 insert into encounter_diagnosis (encounter_id, icd10_code, is_primary)
 select d.encounter_id, clean_icd10(d.icd10_code), bool_or(coalesce(d.is_primary, false))
 from clinical.diagnoses d
@@ -184,14 +184,15 @@ join fact_encounter f on f.encounter_id = d.encounter_id
 where d.icd10_code is not null
 group by d.encounter_id, clean_icd10(d.icd10_code);
 
+-- this links each encounter to its procedure codes, one row per encounter and code.
 insert into encounter_procedure (encounter_id, cpt_code)
 select distinct p.encounter_id, trim(p.cpt_code)
 from clinical.procedures p
 join fact_encounter f on f.encounter_id = p.encounter_id
 where p.cpt_code is not null;
 
--- 10. bills. exact duplicate bills are dropped, and negative charges are made positive
--- (they are the only bill on their encounter and the paid amount matches the positive value).
+-- 10. this loads the bills, drops exact duplicate bills and makes negative charges positive.
+-- the negative charges are sign errors: each is the only bill on its encounter and its paid amount matches the positive value.
 insert into fact_billing
 select b.billing_id, b.encounter_id, f.specialty_id,
        date_trunc('month', b.billed_at)::date,
@@ -207,7 +208,7 @@ from (
 left join fact_encounter f on f.encounter_id = b.encounter_id
 where b.copy_number = 1;
 
--- 11. the ready-made answers
+-- 11. this builds the q1 answer: encounters and distinct patients per specialty, month and visit type, plus an 'all' row.
 insert into agg_volume_month
 select specialty_id, admission_month, visit_type, count(*), count(distinct master_patient_id)
 from fact_encounter group by specialty_id, admission_month, visit_type
@@ -215,12 +216,14 @@ union all
 select specialty_id, admission_month, 'all', count(*), count(distinct master_patient_id)
 from fact_encounter group by specialty_id, admission_month;
 
+-- this builds the q2 answer: how many encounters had each diagnosis and procedure together.
 insert into agg_dx_px_pair
 select d.icd10_code, p.cpt_code, count(*)
 from encounter_diagnosis d
 join encounter_procedure p on p.encounter_id = d.encounter_id
 group by d.icd10_code, p.cpt_code;
 
+-- this builds the q3 answer: discharges and readmissions per specialty and month, for both definitions.
 insert into agg_readmission_month
 select specialty_id, discharge_month,
        count(*) filter (where is_index_discharge),
@@ -231,11 +234,12 @@ from fact_encounter
 where discharge_month is not null
 group by specialty_id, discharge_month;
 
+-- this builds the q4 answer: bills, revenue and money collected per specialty and month.
 insert into agg_revenue_month
 select coalesce(specialty_id, 0), billed_month, count(*), sum(charge_amount), sum(paid_amount)
 from fact_billing group by coalesce(specialty_id, 0), billed_month;
 
--- 12. data checks: how many rows have each known problem tonight
+-- 12. this counts how many rows have each known data problem tonight, for the health check.
 insert into dq_check (run_id, check_name, rows_found)
 select :run_id, check_name, rows_found from (values
   ('encounters with unknown patient',
@@ -269,6 +273,7 @@ select :run_id, check_name, rows_found from (values
         and exists (select 1 from dim_provider o where o.provider_id = dim_provider.provider_id and not o.is_current)))
 ) as checks (check_name, rows_found);
 
+-- this marks the run as succeeded and records how recent the data is.
 update refresh_log
 set status      = 'succeeded',
     finished_at = clock_timestamp(),
@@ -276,12 +281,14 @@ set status      = 'succeeded',
     encounters  = (select count(*) from fact_encounter)
 where run_id = :run_id;
 
+-- this saves all of tonight's changes at once.
 commit;
 
--- fresh statistics help the database pick fast plans for the new data
+-- this updates the table statistics, which help the database pick fast plans for the new data.
 analyze dim_provider, patient_map, fact_encounter, encounter_diagnosis, encounter_procedure,
         fact_billing, agg_volume_month, agg_dx_px_pair, agg_readmission_month, agg_revenue_month;
 
+-- this releases the refresh lock and shows a one-line summary of the run.
 select pg_advisory_unlock(4242) as lock_released \gset
 select run_id, status, finished_at - started_at as took, data_up_to, encounters
 from refresh_log where run_id = :run_id;

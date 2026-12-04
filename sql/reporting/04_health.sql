@@ -8,9 +8,11 @@
 --   problem  do not use the reports until this is fixed
 
 \set ON_ERROR_STOP on
+-- this runs as the loader role, which owns the reporting tables.
 set role reporting_loader;
 set search_path to reporting;
 
+-- this view lists the health items; the three small parts first pick the latest run and the two latest successful runs.
 create or replace view health as
 with last_run as (
     select * from refresh_log order by run_id desc limit 1
@@ -21,7 +23,7 @@ last_ok as (
 prev_ok as (
     select * from refresh_log where status = 'succeeded' order by run_id desc offset 1 limit 1
 )
--- did the last refresh work?
+-- this row says whether the last refresh worked.
 select 1 as sort_order,
        'last refresh' as item,
        case when r.status = 'succeeded' then 'ok'
@@ -34,7 +36,7 @@ select 1 as sort_order,
               to_char(r.started_at, 'YYYY-MM-DD HH24:MI')) as detail
 from last_run r
 union all
--- are the numbers from last night?
+-- this row says whether the numbers are from the last 26 hours.
 select 2, 'numbers last updated',
        case when o.finished_at > now() - interval '26 hours' then 'ok' else 'problem' end,
        coalesce(format('%s (%s hours ago), data up to %s, %s encounters',
@@ -45,7 +47,7 @@ select 2, 'numbers last updated',
 from (select 1) one
 left join last_ok o on true
 union all
--- did any known data problem grow by more than 20 percent since the refresh before?
+-- these rows say whether any known data problem grew by more than 20 percent since the refresh before.
 select 3, 'check: ' || c.check_name,
        case when p.rows_found is null then 'ok'
             when c.rows_found > p.rows_found * 1.2 + 10 then 'warning'
@@ -58,4 +60,5 @@ left join prev_ok po on true
 left join dq_check p on p.run_id = po.run_id and p.check_name = c.check_name
 order by 1, 2;
 
+-- this switches back from the loader role.
 reset role;
