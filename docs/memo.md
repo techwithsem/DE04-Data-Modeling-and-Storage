@@ -9,9 +9,9 @@ Keep clinical data and reporting in PostgreSQL. Moving to MongoDB would not make
 The records are closely linked. A patient has encounters, an encounter has diagnoses, procedures and bills, and a provider belongs to a department that changes over time. Every one of the four questions crosses those links. Readmissions compare one patient's visits across time, and revenue joins bills to encounters to specialties. New questions keep arriving, and nobody can list them in advance.
 
 ## Why that points to relational
-- A document store is fast when you read one whole document, such as "everything about encounter 1041". Our questions read across thousands of documents and join them. That is what a relational database is built for.
-- The slow reports were not caused by PostgreSQL. They came from asking a system built for recording care to do analysis on the fly. Our reporting layer, still in PostgreSQL, answers all four questions in milliseconds (see the measurement report).
-- The data problems we found need rules that check one table against another: orphan records, duplicate bills, a missing department. A schemaless store would accept even more of them silently.
+- A document store is fast when you read one whole document, such as "everything about encounter 1041". The four questions read across thousands of documents and join them. That is what a relational database is built for.
+- The slow reports were not caused by PostgreSQL. They came from asking a system built for recording care to do analysis on the fly. My reporting layer, still in PostgreSQL, answers all four questions in milliseconds (see the measurement report).
+- The data problems I found need rules that check one table against another: orphan records, duplicate bills, a missing department. A schemaless store would accept even more of them silently.
 - A star schema is already "shape the data for the question". That is the same idea document stores sell, done inside the database you already run.
 
 **What would have to be true for MongoDB to be right:** the main workload would be fetching one patient's or one encounter's whole record by its id, at very high volume, with few questions across patients. That isn't HealthTech's reporting workload.

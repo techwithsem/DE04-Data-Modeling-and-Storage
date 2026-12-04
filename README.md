@@ -57,4 +57,4 @@ python scripts/bench.py --db healthtech_x4 --label indexes_only --scale 4 --sche
 ```
 
 ## How timings are measured
-Each query gets one cold run and then five warm runs, and we report the median of the warm runs. Before the cold run, the server is restarted and Docker's file cache is cleared. The scale factor is shown next to every number. Each query is run in full with its output thrown away; we never wrap it in `count(*)` or add `LIMIT`, because both can change what the database actually does.
+Each query gets one cold run and then five warm runs, and I report the median of the warm runs. Before the cold run, the server is restarted and Docker's file cache is cleared. The scale factor is shown next to every number. Each query is run in full with its output thrown away; I never wrap it in `count(*)` or add `LIMIT`, because both can change what the database actually does.

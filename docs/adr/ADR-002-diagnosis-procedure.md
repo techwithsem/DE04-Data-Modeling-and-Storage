@@ -12,7 +12,7 @@ The source makes this worse in two ways:
 ## Decision
 - Two link tables hold the relationship: `encounter_diagnosis` and `encounter_procedure`. Each has one row per encounter and code, which the primary key enforces. Codes are cleaned to one spelling first.
 - The answer to question 2 is a **count of encounters that had both** the diagnosis and the procedure. It is stored in `agg_dx_px_pair`, and the column is named `encounters_with_both`, so nobody mistakes it for money or patients.
-- We do not split money across diagnoses. That would need weights (for example, is a visit with three diagnoses one third each?), and those weights are a clinical and finance decision nobody has made yet.
+- I do not split money across diagnoses. That would need weights (for example, is a visit with three diagnoses one third each?), and those weights are a clinical and finance decision nobody has made yet.
 
 ## Why
 The question asks which conditions and treatments go together. A count of encounters answers that directly and needs no made-up weights.
