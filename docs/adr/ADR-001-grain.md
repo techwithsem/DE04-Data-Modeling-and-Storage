@@ -1,7 +1,5 @@
 # ADR-001: What one row of the central table means
 
-**Status:** accepted
-
 ## Context
 The four questions need different levels of detail. Readmissions need single encounters in date order for each patient. Specialty volumes, revenue and diagnosis–procedure pairs can all be built up from encounters. A table of monthly totals would be faster, but it could never answer a question about one patient.
 

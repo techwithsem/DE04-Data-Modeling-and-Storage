@@ -1,7 +1,5 @@
 # ADR-003: What I pre-computed
 
-**Status:** accepted
-
 ## Context
 The answers must come back fast enough to pull up during a meeting. I set the budget at **under one second**. The server is small (one CPU, 1 GB of memory). Reading 1.66 million encounters takes several seconds even when the tables are well designed.
 

@@ -1,7 +1,5 @@
 # ADR-002: Diagnoses and procedures together (the many-to-many problem)
 
-**Status:** accepted
-
 ## Context
 An encounter can have many diagnoses and many procedures. If you join diagnoses to procedures directly, an encounter with 3 diagnoses and 2 procedures makes 6 rows. Any total taken over those rows counts the encounter 6 times.
 

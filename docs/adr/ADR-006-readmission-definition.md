@@ -1,6 +1,6 @@
 # ADR-006: The readmission definition and its holes
 
-**Status:** accepted. The final definition is Dr Mensah's decision; I report both side by side.
+The final definition is Dr Mensah's decision; I report both side by side.
 
 ## The definition I was given
 "A discharge followed by a new encounter for the same patient within 30 days."

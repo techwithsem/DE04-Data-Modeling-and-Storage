@@ -1,7 +1,5 @@
 # ADR-004: Tracking provider department history
 
-**Status:** accepted
-
 ## Context
 Compliance needs reports about the past to show where a provider worked **at the time**. The clinical system keeps only each provider's current department (`providers.department_id`). When someone moves, the old value is overwritten.
 
