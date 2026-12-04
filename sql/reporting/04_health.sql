@@ -12,7 +12,7 @@
 set role reporting_loader;
 set search_path to reporting;
 
--- this view lists the health items; the three small parts first pick the latest run and the two latest successful runs.
+-- this view lists the health items; the small parts first pick the latest run, the two latest successful runs and the first successful run.
 create or replace view health as
 with last_run as (
     select * from refresh_log order by run_id desc limit 1
@@ -22,6 +22,9 @@ last_ok as (
 ),
 prev_ok as (
     select * from refresh_log where status = 'succeeded' order by run_id desc offset 1 limit 1
+),
+first_ok as (
+    select * from refresh_log where status = 'succeeded' order by run_id limit 1
 )
 -- this row says whether the last refresh worked.
 select 1 as sort_order,
@@ -47,17 +50,20 @@ select 2, 'numbers last updated',
 from (select 1) one
 left join last_ok o on true
 union all
--- these rows say whether any known data problem grew by more than 20 percent since the refresh before.
+-- these rows warn when a known data problem grew by more than 20 percent since the refresh before,
+-- or by more than 50 percent since the first refresh, so a problem that creeps up slowly is also caught.
 select 3, 'check: ' || c.check_name,
-       case when p.rows_found is null then 'ok'
-            when c.rows_found > p.rows_found * 1.2 + 10 then 'warning'
+       case when p.rows_found is not null and c.rows_found > p.rows_found * 1.2 + 10 then 'warning'
+            when f.rows_found is not null and c.rows_found > f.rows_found * 1.5 + 10 then 'warning'
             else 'ok' end,
-       case when p.rows_found is null then format('%s rows', c.rows_found)
-            else format('%s rows (was %s)', c.rows_found, p.rows_found) end
+       format('%s rows (previous run %s, first run %s)', c.rows_found,
+              coalesce(p.rows_found::text, '-'), coalesce(f.rows_found::text, '-'))
 from dq_check c
 join last_ok o on o.run_id = c.run_id
 left join prev_ok po on true
 left join dq_check p on p.run_id = po.run_id and p.check_name = c.check_name
+left join first_ok fo on fo.run_id <> o.run_id
+left join dq_check f on f.run_id = fo.run_id and f.check_name = c.check_name
 order by 1, 2;
 
 -- this switches back from the loader role.

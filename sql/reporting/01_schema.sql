@@ -94,11 +94,11 @@ create table if not exists dim_procedure_code (
 create table if not exists fact_encounter (
     encounter_id           integer primary key,
     patient_id             integer not null,
-    master_patient_id      integer not null,
+    master_patient_id      integer not null,  -- no link rule here: 95 encounters point to patients that do not exist.
     provider_id            integer,
-    provider_key           integer,          -- this points to the provider's row that was valid on the admission date.
-    specialty_id           integer not null,
-    department_id          integer,
+    provider_key           integer references dim_provider (provider_key),  -- this points to the provider's row that was valid on the admission date.
+    specialty_id           integer not null references dim_specialty (specialty_id),
+    department_id          integer references dim_department (department_id),
     department_source      text not null,    -- this says where the department came from: 'recorded', 'provider history' or 'unknown'.
     visit_type             text not null,
     admission_date         date not null,
@@ -121,24 +121,24 @@ create index if not exists fact_encounter_patient on fact_encounter (master_pati
 
 -- this table links encounters to diagnoses, with one row per encounter and code.
 create table if not exists encounter_diagnosis (
-    encounter_id  integer not null,
-    icd10_code    text not null,
+    encounter_id  integer not null references fact_encounter (encounter_id),
+    icd10_code    text not null references dim_diagnosis_code (icd10_code),
     is_primary    boolean not null,
     primary key (encounter_id, icd10_code)
 );
 
 -- this table links encounters to procedures, with one row per encounter and code.
 create table if not exists encounter_procedure (
-    encounter_id  integer not null,
-    cpt_code      text not null,
+    encounter_id  integer not null references fact_encounter (encounter_id),
+    cpt_code      text not null references dim_procedure_code (cpt_code),
     primary key (encounter_id, cpt_code)
 );
 
 -- this table holds the bills, where one row is one bill after exact duplicates are removed.
 create table if not exists fact_billing (
     billing_id           integer primary key,
-    encounter_id         integer not null,
-    specialty_id         integer,           -- this is empty when the bill has no matching encounter.
+    encounter_id         integer not null,  -- no link rule here: 310 bills point to encounters that do not exist.
+    specialty_id         integer references dim_specialty (specialty_id),  -- this is empty when the bill has no matching encounter.
     billed_month         date not null,
     charge_amount        numeric(12,2) not null,  -- negative charges were sign errors and are made positive.
     paid_amount          numeric(12,2) not null,
@@ -154,7 +154,7 @@ create index if not exists fact_billing_spec_month on fact_billing (specialty_id
 
 -- this table holds the q1 answer; the visit_type 'all' row holds the true distinct patients, because distinct counts cannot be added up.
 create table if not exists agg_volume_month (
-    specialty_id       integer not null,
+    specialty_id       integer not null references dim_specialty (specialty_id),
     month              date not null,
     visit_type         text not null,
     encounters         integer not null,
@@ -164,15 +164,15 @@ create table if not exists agg_volume_month (
 
 -- this table holds the q2 answer: how many encounters had both this diagnosis and this procedure.
 create table if not exists agg_dx_px_pair (
-    icd10_code  text not null,
-    cpt_code    text not null,
+    icd10_code  text not null references dim_diagnosis_code (icd10_code),
+    cpt_code    text not null references dim_procedure_code (cpt_code),
     encounters  integer not null,
     primary key (icd10_code, cpt_code)
 );
 
 -- this table holds the q3 answer as counts, not rates, so months and specialties can be added up correctly.
 create table if not exists agg_readmission_month (
-    specialty_id         integer not null,
+    specialty_id         integer not null references dim_specialty (specialty_id),
     discharge_month      date not null,
     index_discharges     integer not null,
     readmissions         integer not null,
@@ -181,7 +181,7 @@ create table if not exists agg_readmission_month (
     primary key (specialty_id, discharge_month)
 );
 
--- this table holds the q4 answer; specialty_id 0 holds bills that match no encounter.
+-- this table holds the q4 answer; specialty_id 0 holds bills that match no encounter, so it has no link rule to dim_specialty.
 create table if not exists agg_revenue_month (
     specialty_id  integer not null,
     month         date not null,

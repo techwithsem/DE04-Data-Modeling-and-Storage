@@ -14,6 +14,10 @@
 -- this runs everything as the loader role, which can only read clinical, and works in the reporting schema.
 set role reporting_loader;
 set search_path to reporting;
+-- this names the session so refresh.py can find and stop it if it hangs.
+set application_name = 'reporting_refresh';
+-- this stops any single step that runs longer than an hour, which rolls the whole refresh back.
+set statement_timeout = '60min';
 
 -- 1. this takes the refresh lock, and if another refresh holds it, logs 'skipped' and stops.
 select pg_try_advisory_lock(4242) as got_lock \gset

@@ -1,6 +1,6 @@
--- 00_build_indexed_copy.sql: tests the "just add indexes" idea without touching clinical.
+-- build_indexed_copy.sql: tests the "just add indexes" idea without touching clinical.
 -- it copies the clinical tables into a schema called indexed_copy and adds the indexes
--- an analyst would add for the four questions. the queries are then run unchanged.
+-- an analyst would add for the four questions. the four files in sql/before are then run unchanged against this schema (python bench.py --schema indexed_copy).
 \set ON_ERROR_STOP on
 -- this removes any old copy, so the test always starts clean.
 drop schema if exists indexed_copy cascade;

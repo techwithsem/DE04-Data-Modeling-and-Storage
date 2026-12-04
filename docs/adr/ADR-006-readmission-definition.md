@@ -16,11 +16,20 @@
 | 5 | **"Within 30 days" is unclear on the same day.** Does a return on the discharge day count? | — | Both versions count days 1 to 30 after discharge. Same-day returns are usually transfers or a continuation of the same stay. |
 | 6 | **The last 30 days can't be judged yet.** A discharge on 25 August 2026 has had only 6 days to come back. | About 1 month of discharges | Both versions leave out discharges in the last 30 days of the data until a later refresh. |
 | 7 | **Missing or impossible discharge dates.** | 565 never closed (253 of them are simply still in hospital at the end of the data). 180 discharged before admission. | Neither counts as a discharge. They are listed in the data checks. |
-| 8 | **The same person under two ids** splits their history, so their readmissions are missed. | 424 duplicate patient records, all with encounters | Patients are merged by name, birth date, city, region and registration date. |
+| 8 | **The same person under two ids** splits their history, so their readmissions are missed. | 424 duplicate patient records, all with encounters | Patients are merged when name, birth date, city, region and registration date all match. See "Could the merge join two different people?" below. |
 | 9 | **Copied encounters** look like a return on the same day. | 261 copies | Removed. |
 | 10 | **Which specialty gets the blame?** The one that discharged the patient, or the one they came back to? | — | The specialty of the **discharge**, because the question is which specialties keep readmitting. |
-| 11 | **Deaths.** A patient who dies can't be readmitted, so they should leave the count. | 2,690 encounters say `expired`, but 1,526 of them are outpatient visits and 73% of these patients visit again later | We can't trust `expired`, so we don't use it. Dr Mensah's team should find out what the code really means. |
+| 11 | **Deaths.** A patient who dies can't be readmitted, so they should leave the count. | 2,690 encounters say `expired`, but 1,526 of them are outpatient visits and 73% of these patients visit again later | `expired` encounters **stay in both counts, unchanged**. Nothing replaces the code, because there is no other death record in the extract. This is an **open question for Dr Mensah**: what does `expired` mean in the front end? If it turns out to mean death for inpatient stays only, the strict rate would drop those discharges (595 inpatient encounters). |
 | 12 | **Visits outside the network** are invisible. | Unknown | We can't fix this. All rates are "returns to our hospitals". |
+
+## Could the merge join two different people?
+We measured the risk instead of assuming it:
+- All 424 merged pairs consist of one original patient and one id from a late block of ids (740002–740520). That looks like a batch of re-registrations.
+- **No pair joins two original patients.** That is where a coincidental match between two real people would appear.
+- A looser rule (name and birth date only) would merge **38 more pairs**. Those patients differ in city, region or registration date, so they are most likely different people. The strict rule leaves them apart.
+- The other 95 ids in the late block match no original patient even on name and birth date, so no duplicates are being missed.
+
+The false-merge risk is therefore low, but not zero: two different people could share all five details. A national id (such as the NHIS number) would remove the risk. The extract doesn't carry one.
 
 ## Decision
 We report two rates side by side:

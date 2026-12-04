@@ -1,0 +1,7 @@
+PASS  1 refresh twice: same fingerprint after a second run
+PASS  2 two refreshes at once: second run said 'already running' and was logged as 'skipped'
+PASS  3 failed refresh: logged as 'failed', reports still show the previous refresh
+PASS  4 stuck refresh: problem - run 27 never finished (failed or stuck), started 2026-12-04 13:19
+PASS  5 growing data problem: warning - 840 rows (previous run 420, first run 420)
+PASS  6 clinical untouched: encounters|bills|diagnoses|indexes = 138688|136612|255612|8
+all checks passed

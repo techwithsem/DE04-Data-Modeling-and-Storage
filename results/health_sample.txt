@@ -1,0 +1,19 @@
+                           item                           | status |                                  detail                                  
+----------------------------------------------------------+--------+--------------------------------------------------------------------------
+ last refresh                                             | ok     | run 12 succeeded, started 2026-12-04 16:07
+ numbers last updated                                     | ok     | 2026-12-04 16:08 (0 hours ago), data up to 2026-08-31, 138427 encounters
+ check: bills with no matching encounter                  | ok     | 310 rows (previous run 310, first run 310)
+ check: copied encounters removed                         | ok     | 261 rows (previous run 261, first run 261)
+ check: diagnosis codes written without the dot           | ok     | 15114 rows (previous run 15114, first run 15114)
+ check: discharge before admission                        | ok     | 180 rows (previous run 180, first run 180)
+ check: duplicate bills removed                           | ok     | 420 rows (previous run 420, first run 420)
+ check: encounters never closed (older than 30 days)      | ok     | 312 rows (previous run 312, first run 312)
+ check: encounter specialty differs from provider         | ok     | 1397 rows (previous run 1397, first run 1397)
+ check: encounters without a department since the upgrade | ok     | 0 rows (previous run 0, first run 0)
+ check: encounters with unknown patient                   | ok     | 95 rows (previous run 95, first run 95)
+ check: encounters with unknown provider                  | ok     | 240 rows (previous run 240, first run 240)
+ check: negative charges corrected                        | ok     | 140 rows (previous run 140, first run 140)
+ check: patients registered twice                         | ok     | 424 rows (previous run 424, first run 424)
+ check: provider department changes found tonight         | ok     | 0 rows (previous run 0, first run 0)
+(15 rows)
+
