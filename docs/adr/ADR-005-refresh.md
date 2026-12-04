@@ -10,11 +10,11 @@ We chose a separate schema over a separate database because the refresh has to r
 We checked that the clinical schema was untouched: it has the same 8 primary-key indexes it shipped with, and the same row counts before and after every refresh.
 
 ## How the refresh works
-`refresh.sh` runs `sql/reporting/03_refresh.sql` every night at **02:00**. It is safe in four ways:
+`refresh.py` runs `sql/reporting/03_refresh.sql` every night at **02:00**. It is safe in four ways:
 
 | Risk | What we do | What it costs |
 |---|---|---|
-| A refresh fails halfway | Everything runs in **one transaction**. If any step fails, nothing changes and reports keep last night's numbers. `refresh.sh` marks the run as failed in `refresh_log`. | Reports show old numbers until someone fixes the cause and re-runs it. |
+| A refresh fails halfway | Everything runs in **one transaction**. If any step fails, nothing changes and reports keep last night's numbers. `refresh.py` marks the run as failed in `refresh_log`. | Reports show old numbers until someone fixes the cause and re-runs it. |
 | Someone re-runs it | Facts and summary tables are emptied and rebuilt, so a second run gives exactly the same result (tested: identical row fingerprints). Provider history only changes when the clinical data changes. | A full rebuild every night: about **1.5 minutes** for the extract and longer at the scaled sizes (see the measurement report). That is fine at night. |
 | Two refreshes start at once (a scheduled run plus a manual one) | The first run takes a lock. The second finds the lock taken, writes `skipped` to the log and stops (tested). | The second run is lost rather than queued. We prefer a late number to a doubled one. |
 | People read while it runs | Readers see last night's numbers until the refresh commits. Emptying the tables locks them briefly, so a report started at 02:00 waits until the refresh finishes rather than seeing half-loaded data. | A report run during the refresh waits a few minutes. That is why it runs at 02:00. |
@@ -23,7 +23,7 @@ We checked that the clinical schema was untouched: it has the same 8 primary-key
 Loading only new rows is faster, but it can miss rows. For example, an encounter discharged late would have to be updated, and a patient merged later would change older counts. Each night's full rebuild fixes every past row with today's rules. At 1.66 million encounters it still fits easily in the night. If the volume grows ten times, we would switch to reloading only the last 60 days, using the same delete-and-insert transaction.
 
 ## Schedule
-- **Linux:** a cron entry `0 2 * * * /path/to/refresh.sh healthtech`
-- **Windows:** Task Scheduler, daily at 02:00, running `bash refresh.sh healthtech`
+- **Linux or macOS:** a cron entry `0 2 * * * cd /path/to/DE04 && python3 refresh.py healthtech`
+- **Windows:** Task Scheduler, daily at 02:00, running `python refresh.py healthtech` in this folder
 
 Each morning, `select * from reporting.health;` shows whether it worked.

@@ -4,7 +4,7 @@
 The reports only help if they are fresh and the data under them hasn't quietly got worse. Today nobody would know that last night's refresh failed until an analyst noticed odd numbers, possibly in front of the board. Nobody would know either if the front end started sending, say, twice as many duplicate bills. The last contractor's work failed because nobody could see inside it. This check makes the state of the layer visible to anyone.
 
 ## What was built
-- **`reporting.refresh_log`:** one row per refresh, showing when it started and finished, whether it succeeded, failed or was skipped, how recent the data is, and how many encounters were loaded. `refresh.sh` marks a crashed run as failed.
+- **`reporting.refresh_log`:** one row per refresh, showing when it started and finished, whether it succeeded, failed or was skipped, how recent the data is, and how many encounters were loaded. `refresh.py` marks a crashed run as failed.
 - **`reporting.dq_check`:** each refresh counts 13 known data problems, such as duplicate bills, unknown patients, copied encounters, patients registered twice, encounters missing a department since the upgrade, and provider moves found that night. These are the problems from the findings memo, now measured every night.
 - **`reporting.health`:** a view that turns the two tables into a short traffic-light list. Anyone can run `select * from reporting.health;`
 
@@ -30,7 +30,7 @@ The reports only help if they are fresh and the data under them hasn't quietly g
 ```
 
 ## Tested
-- **A failed refresh:** a refresh stopped halfway leaves the run marked `running`. After two hours the check shows it as a **problem** ("never finished"). `refresh.sh` marks a crash as `failed` straight away.
+- **A failed refresh:** a refresh stopped halfway leaves the run marked `running`. After two hours the check shows it as a **problem** ("never finished"). `refresh.py` marks a crash as `failed` straight away.
 - **A clashing refresh:** a second refresh started during the first is logged as `skipped` and shows as a **warning**.
 - **A growing problem:** if a problem count rises by more than 20%, its line shows a **warning** with the old and new numbers.
 

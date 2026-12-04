@@ -24,7 +24,7 @@ select pg_try_advisory_lock(4242) as got_lock \gset
   \quit
 \endif
 
--- write 'running' to the log first. if the refresh fails, refresh.sh marks it 'failed'.
+-- write 'running' to the log first. if the refresh fails, refresh.py marks it 'failed'.
 insert into refresh_log (status) values ('running') returning run_id \gset
 
 begin;

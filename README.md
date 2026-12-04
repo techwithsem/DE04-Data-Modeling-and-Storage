@@ -24,7 +24,7 @@ A separate reporting layer in PostgreSQL that answers four leadership questions 
 
 ## How to run it
 
-You need Docker Desktop and Python 3. Every command below runs from this folder in Git Bash.
+You need Docker Desktop and Python 3. That is all. The scripts use only Python's built-in modules and work the same on Windows, macOS and Linux. Run every command from this folder.
 
 1. **Set a password.** Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`. Never commit `.env`.
 2. **Start the server:** `docker compose up -d`. This runs PostgreSQL 16.15 with 1 CPU and 1 GB of memory, as the brief describes.
@@ -36,11 +36,11 @@ You need Docker Desktop and Python 3. Every command below runs from this folder 
    ```bash
    python scale_up.py              # default factor 4  -> scaled/x4
    python scale_up.py --factor 12  # 3x the default    -> scaled/x12
-   bash load_scaled.sh 4           # -> database healthtech_x4
-   bash load_scaled.sh 12          # -> database healthtech_x12
+   python load_scaled.py 4         # -> database healthtech_x4
+   python load_scaled.py 12        # -> database healthtech_x12
    ```
-5. **Build the reporting layer** in a database: `bash setup_reporting.sh healthtech_x4`
-6. **Refresh it nightly:** `bash refresh.sh healthtech_x4`. Schedule it for 02:00 (see ADR-005).
+5. **Build the reporting layer** in a database: `python setup_reporting.py healthtech_x4`
+6. **Refresh it nightly:** `python refresh.py healthtech_x4`. Schedule it for 02:00 (see ADR-005).
 7. **Check it each morning:** run `select * from reporting.health;`
 8. **Time the queries:** `python bench.py --db healthtech_x4 --label after --scale 4 sql/after/q*.sql`
 
