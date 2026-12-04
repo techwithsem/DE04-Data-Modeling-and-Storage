@@ -1,0 +1,42 @@
+                                                                          QUERY PLAN                                                                          
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Incremental Sort  (cost=136417.45..335371.95 rows=26280 width=52) (actual time=14153.120..16152.538 rows=864 loops=1)
+   Sort Key: s.specialty_name, (((date_trunc('month'::text, (e.admission_date)::timestamp with time zone)))::date), e.visit_type
+   Presorted Key: s.specialty_name
+   Full-sort Groups: 12  Sort Method: quicksort  Average Memory: 30kB  Peak Memory: 30kB
+   Pre-sorted Groups: 12  Sort Method: quicksort  Average Memory: 30kB  Peak Memory: 30kB
+   Buffers: shared hit=785 read=17679, temp read=10854 written=10891
+   ->  GroupAggregate  (cost=118360.56..333585.10 rows=26280 width=52) (actual time=14045.771..16116.588 rows=864 loops=1)
+         Group Key: s.specialty_name, (date_trunc('month'::text, (e.admission_date)::timestamp with time zone)), e.visit_type
+         Buffers: shared hit=782 read=17679, temp read=10854 written=10891
+         ->  Gather Merge  (cost=118360.56..312190.60 rows=1664256 width=40) (actual time=14045.068..15798.742 rows=1664256 loops=1)
+               Workers Planned: 2
+               Workers Launched: 2
+               Buffers: shared hit=782 read=17679, temp read=10854 written=10891
+               ->  Sort  (cost=117360.54..119094.14 rows=693440 width=40) (actual time=13973.842..14319.225 rows=554752 loops=3)
+                     Sort Key: s.specialty_name, (date_trunc('month'::text, (e.admission_date)::timestamp with time zone)), e.visit_type, e.patient_id
+                     Sort Method: external merge  Disk: 30064kB
+                     Buffers: shared hit=782 read=17679, temp read=10854 written=10891
+                     Worker 0:  Sort Method: external merge  Disk: 28984kB
+                     Worker 1:  Sort Method: external merge  Disk: 27784kB
+                     ->  Hash Join  (cost=1.27..31122.03 rows=693440 width=40) (actual time=11.649..2572.187 rows=554752 loops=3)
+                           Hash Cond: (e.specialty_id = s.specialty_id)
+                           Buffers: shared hit=638 read=17679
+                           ->  Parallel Seq Scan on encounters e  (cost=0.00..25190.40 rows=693440 width=22) (actual time=0.046..493.919 rows=554752 loops=3)
+                                 Buffers: shared hit=577 read=17679
+                           ->  Hash  (cost=1.12..1.12 rows=12 width=18) (actual time=11.531..11.532 rows=12 loops=3)
+                                 Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                 Buffers: shared hit=3
+                                 ->  Seq Scan on specialties s  (cost=0.00..1.12 rows=12 width=18) (actual time=11.502..11.509 rows=12 loops=3)
+                                       Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=149
+ Planning Time: 0.438 ms
+ JIT:
+   Functions: 36
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 2.701 ms, Inlining 0.000 ms, Optimization 1.702 ms, Emission 32.830 ms, Total 37.232 ms
+ Execution Time: 16176.944 ms
+(37 rows)
+
+Time: 16181.265 ms (00:16.181)

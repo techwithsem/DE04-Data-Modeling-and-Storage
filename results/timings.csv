@@ -1,3 +1,6 @@
 run_at,label,scale,query,cold_ms,warm_median_ms,warm_runs,timeout_min
 2026-12-04T14:35:00,before,4,q1_specialty_volume,2182.7,2757.1,2919.0;2551.8;2798.9;2390.2;2757.1,30
 2026-12-04T14:36:51,before,4,q2_dx_px_pairs,17558.0,13578.0,13578.0;21767.8;12302.1;14798.9;12701.1,30
+2026-12-04T15:36:54,before,4,q3_readmissions,timeout,timeout,timeout,30
+2026-12-04T15:37:18,before,4,q4_revenue,3964.7,2589.6,2717.8;2237.6;2594.0;2589.6;1351.2,30
+2026-12-04T15:39:17,before,12,q1_specialty_volume,11537.4,18562.7,19814.7;20035.5;13250.6;15437.3;18562.7,30
