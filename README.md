@@ -8,6 +8,9 @@ A separate reporting layer in PostgreSQL that answers four leadership questions 
 
 | Path | What it is |
 |---|---|
+| `main.py` | Runs every step below in order with one command |
+| `scale_up.py` | Makes the bigger copies of the data (4× and 12×) |
+| `scripts/` | The individual steps: load a copy, build the reporting layer, refresh it, time the queries |
 | `docs/findings.md` | Deliverable 1: the four questions on the clinical tables as they are, and every data problem ranked by risk |
 | `docs/reporting_layer.md` | Deliverable 2: the design, how the refresh works, and the before/after timings |
 | `docs/erd.md`, `docs/erd/` | Diagrams of the clinical system and the reporting layer (PNG images, with their Mermaid source) |
@@ -26,6 +29,8 @@ A separate reporting layer in PostgreSQL that answers four leadership questions 
 ## How to run it
 
 You need **Docker Desktop** and **Python 3.9 or newer**; it was tested with Python 3.14.0 (see `.python-version`). The scripts use only Python's built-in modules, so there is nothing to install, and they work the same on Windows, macOS and Linux. Run every command from this folder.
+
+**The quick way:** copy `.env.example` to `.env`, set `POSTGRES_PASSWORD`, then run `python main.py`. It starts the server, loads the extract, makes and loads the 4× and 12× copies, builds the reporting layer in each database, and prints the health check. Steps that are already done are skipped, so running it again is safe. Add `--bench` to time the queries as well, or `--factors 4` to build only the 4× copy. The table below shows the same steps one at a time.
 
 | Step | Command | Takes about |
 |---|---|---|
