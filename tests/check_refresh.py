@@ -1,7 +1,7 @@
 """
 check_refresh.py: proves the refresh and the health check behave as the docs say.
 
-usage (run from the project folder, after setup_reporting.py):
+usage (run from the project folder, after scripts/setup_reporting.py):
   python tests/check_refresh.py healthtech
 
 it runs six checks against one database and prints pass or fail for each:
@@ -18,9 +18,9 @@ import sys
 import time
 from pathlib import Path
 
-# this lets the script use db.py and refresh.py from the project folder.
+# this lets the script use db.py and refresh.py from the scripts folder.
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
 from db import database_from_args, run_psql  # noqa: E402
 
 # this query gives a fingerprint of the main tables, so two refreshes can be compared exactly.
@@ -50,7 +50,7 @@ def ask(db, sql):
 
 def refresh(db):
     """runs refresh.py as the scheduler would and returns its exit code and printed output."""
-    p = subprocess.run([sys.executable, str(ROOT / "refresh.py"), db], capture_output=True, text=True)
+    p = subprocess.run([sys.executable, str(ROOT / "scripts" / "refresh.py"), db], capture_output=True, text=True)
     return p.returncode, p.stdout + p.stderr
 
 
@@ -72,7 +72,7 @@ def main():
     report("1 refresh twice", code == 0 and before == after, "same fingerprint after a second run" if before == after else "tables changed")
 
     # check 2: start one refresh, then a second one while the first is still running.
-    first = subprocess.Popen([sys.executable, str(ROOT / "refresh.py"), db], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    first = subprocess.Popen([sys.executable, str(ROOT / "scripts" / "refresh.py"), db], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # this waits until the first refresh has written 'running' to the log, so it surely holds the lock.
     for _ in range(120):
         if ask(db, "select count(*) from reporting.refresh_log where status = 'running';") == "1":

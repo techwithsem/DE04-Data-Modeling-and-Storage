@@ -7,9 +7,9 @@ The reporting layer is a separate schema, `reporting`, next to the clinical data
 |---|---|
 | Tables (DDL) | `sql/reporting/01_schema.sql` |
 | One-off rebuild of provider history | `sql/reporting/02_provider_history_backfill.sql` |
-| Nightly refresh | `sql/reporting/03_refresh.sql`, run by `refresh.py` |
+| Nightly refresh | `sql/reporting/03_refresh.sql`, run by `scripts/refresh.py` |
 | Health check (the improvement) | `sql/reporting/04_health.sql` |
-| First-time setup | `setup_reporting.py` |
+| First-time setup | `scripts/setup_reporting.py` |
 | The four questions | `sql/after/q1` to `q4` |
 
 ## 2. How it works, for a non-DBA

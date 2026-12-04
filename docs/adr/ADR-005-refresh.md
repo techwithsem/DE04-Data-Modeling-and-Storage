@@ -23,7 +23,7 @@ We checked that the clinical schema was untouched: it has the same 8 primary-key
 Loading only new rows is faster, but it can miss rows. For example, an encounter discharged late would have to be updated, and a patient merged later would change older counts. Each night's full rebuild fixes every past row with today's rules. At 1.66 million encounters it still fits easily in the night. If the volume grows ten times, we would switch to reloading only the last 60 days, using the same delete-and-insert transaction.
 
 ## Schedule
-- **Linux or macOS:** a cron entry `0 2 * * * cd /path/to/DE04 && python3 refresh.py healthtech`
-- **Windows:** Task Scheduler, daily at 02:00, running `python refresh.py healthtech` in this folder
+- **Linux or macOS:** a cron entry `0 2 * * * cd /path/to/DE04 && python3 scripts/refresh.py healthtech`
+- **Windows:** Task Scheduler, daily at 02:00, running `python scripts/refresh.py healthtech` in this folder
 
 Each morning, `select * from reporting.health;` shows whether it worked.

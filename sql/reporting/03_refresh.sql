@@ -102,13 +102,16 @@ group by trim(cpt_code);
 
 -- 7. this lists every encounter, notes whether it has a diagnosis or a bill, and numbers rows that repeat an earlier encounter.
 create temp table enc on commit drop as
+-- the clinical tables have no index on encounter_id, so each one is read once and joined, instead of being searched once per encounter.
 select e.*,
-       exists (select 1 from clinical.diagnoses d where d.encounter_id = e.encounter_id) as has_diagnosis,
-       exists (select 1 from clinical.billing b where b.encounter_id = e.encounter_id)   as has_bill,
+       d.encounter_id is not null as has_diagnosis,
+       b.encounter_id is not null as has_bill,
        row_number() over (partition by e.patient_id, e.provider_id, e.visit_type,
                                        e.admission_date, e.discharge_date
                           order by e.encounter_id) as copy_number
-from clinical.encounters e;
+from clinical.encounters e
+left join (select distinct encounter_id from clinical.diagnoses) d on d.encounter_id = e.encounter_id
+left join (select distinct encounter_id from clinical.billing)   b on b.encounter_id = e.encounter_id;
 
 -- this keeps only real encounters (a copy with no diagnosis and no bill is dropped) and cleans each one.
 -- specialty comes from the provider, because the copy on the encounter has entry errors; the copy is used only when the provider is unknown.

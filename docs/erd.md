@@ -2,7 +2,19 @@
 
 Both diagrams use crow's foot notation. Read a line as a sentence. For example, "one patient has zero or more encounters".
 
-## 1. The clinical system, as it is
+## The clinical system, as it is
+
+![ERD of the clinical system](erd/currentSystem.png)
+
+## The reporting layer
+
+![ERD of the reporting layer](erd/reportingLayer.png)
+
+## Source code of the diagrams
+
+The images above were drawn from the Mermaid code below. To change a diagram, edit its code, paste it into mermaid.live, and export a new PNG.
+
+### 1. The clinical system, as it is
 
 The database declares no relationships at all. Every line below is a link that exists only in the data. The label on each line says how often the data breaks it, measured on the shipped extract (138,688 encounters).
 
@@ -86,7 +98,7 @@ erDiagram
     }
 ```
 
-## 2. The reporting layer
+### 2. The reporting layer
 
 The centre of the design is `fact_encounter`, where one row is one real encounter. Around it are the lookups: specialty, department, and provider with history. The two link tables let an encounter have many diagnoses and many procedures without counting anything twice. Bills have their own fact table, because one encounter can have more than one bill. The four `agg_` tables hold the ready-made answers, and the refresh rebuilds them every night.
 

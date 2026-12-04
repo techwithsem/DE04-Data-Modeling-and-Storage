@@ -8,7 +8,7 @@ for each query file it does:
 it also saves the query plan (explain analyze) next to the results.
 
 usage:
-  python bench.py --db healthtech_x4 --label before --scale 4 sql/before/q1_specialty_volume.sql ...
+  python scripts/bench.py --db healthtech_x4 --label before --scale 4 sql/before/q1_specialty_volume.sql ...
 results are appended to results/timings.csv and plans go to results/plans/.
 """
 import argparse
@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 # these are the project folder, the postgres container name and where results are written.
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 CONTAINER = "healthtech-pg"
 RESULTS = ROOT / "results"
 

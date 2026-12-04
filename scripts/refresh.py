@@ -2,7 +2,7 @@
 refresh.py: run the nightly refresh of the reporting layer for one database.
 
 usage:
-  python refresh.py healthtech_x4
+  python scripts/refresh.py healthtech_x4
 
 schedule it every night at 02:00 (see docs/adr/ADR-005-refresh.md).
 if the refresh fails, it changes nothing (reports keep last night's numbers)

@@ -2,7 +2,7 @@
 setup_reporting.py: build the reporting layer in one database for the first time.
 
 usage:
-  python setup_reporting.py healthtech_x4
+  python scripts/setup_reporting.py healthtech_x4
 
 it creates the tables and the health check, rebuilds provider history once
 (only if it is still empty), and then runs the first refresh.

@@ -2,8 +2,8 @@
 load_scaled.py: create one database per scale factor and load the scaled csv files into it.
 
 usage:
-  python load_scaled.py 4     loads scaled/x4  into database healthtech_x4
-  python load_scaled.py 12    loads scaled/x12 into database healthtech_x12
+  python scripts/load_scaled.py 4     loads scaled/x4  into database healthtech_x4
+  python scripts/load_scaled.py 12    loads scaled/x12 into database healthtech_x12
 
 run "python scale_up.py --factor N" first. the database is dropped and rebuilt,
 so running it twice gives the same result.
@@ -14,7 +14,7 @@ from pathlib import Path
 from db import run_psql
 
 # this is the project folder, which holds the scaled data.
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def database_exists(db):
@@ -29,7 +29,7 @@ def main():
     # so this script can only ever touch databases called healthtech_x<number>.
     args = [a for a in sys.argv[1:] if a != "--replace"]
     if len(args) != 1 or not args[0].isdigit():
-        raise SystemExit("give a scale factor, for example: python load_scaled.py 4  (add --replace to rebuild)")
+        raise SystemExit("give a scale factor, for example: python scripts/load_scaled.py 4  (add --replace to rebuild)")
     factor = args[0]
     db = f"healthtech_x{factor}"
 
