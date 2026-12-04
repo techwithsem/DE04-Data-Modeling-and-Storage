@@ -1,0 +1,30 @@
+# HealthTech lab server: PostgreSQL 16.15 on deliberately modest hardware,
+# matching the brief: 1 CPU, 1 GB memory, shared_buffers=128MB, default settings otherwise.
+# Credentials come from .env (copy .env.example; never commit .env).
+services:
+  db:
+    image: postgres:16.15
+    container_name: healthtech-pg
+    env_file: .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    command: ["postgres", "-c", "shared_buffers=128MB"]
+    cpus: 1
+    mem_limit: 1g
+    shm_size: 256m
+    ports:
+      - "${PGPORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # The project, read-only, so psql inside the container can see the CSVs and SQL files.
+      - ./:/work:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  pgdata:
